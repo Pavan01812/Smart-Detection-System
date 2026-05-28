@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Object Detection Dashboard</title>
+    <style>
+        /* [KEEP YOUR ORIGINAL CSS EXACTLY AS PROVIDED] */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root { --primary-color: #4F46E5; --secondary-color: #818CF8; --background-dark: #0F172A; --card-bg: #1E293B; --border-color: #334155; --text-primary: #F1F5F9; --text-secondary: #94A3B8; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); color: var(--text-primary); min-height: 100vh; }
+        .container { display: flex; min-height: 100vh; }
+        .sidebar { width: 320px; background: linear-gradient(180deg, #1E293B 0%, #0F172A 100%); border-right: 1px solid var(--border-color); padding: 2rem; overflow-y: auto; }
+        .sidebar h3 { font-size: 1.1rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+        .divider { height: 1px; background: var(--border-color); margin: 1.5rem 0; }
+        .expander { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 1rem; overflow: hidden; }
+        .expander-header { padding: 1rem; cursor: pointer; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+        .expander-content { padding: 1rem; border-top: 1px solid var(--border-color); }
+        .control-group { margin-bottom: 1.5rem; }
+        .control-label { display: block; font-size: 0.9rem; margin-bottom: 0.5rem; color: var(--text-secondary); }
+        select, input[type="range"] { width: 100%; padding: 0.6rem; background: #0F172A; border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); }
+        .toggle-wrapper { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+        .toggle { position: relative; width: 50px; height: 26px; background: #334155; border-radius: 13px; cursor: pointer; transition: background 0.3s; }
+        .toggle.active { background: var(--primary-color); }
+        .toggle-circle { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; background: white; border-radius: 50%; transition: left 0.3s; }
+        .toggle.active .toggle-circle { left: 27px; }
+        .main-content { flex: 1; padding: 2rem 3rem; overflow-y: auto; }
+        .hero { text-align: center; padding: 2rem 0; margin-bottom: 2rem; }
+        .hero-title { font-size: 3rem; font-weight: 800; background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 0.5rem; }
+        .tabs { display: flex; gap: 8px; margin-bottom: 2rem; border-bottom: 1px solid var(--border-color); }
+        .tab { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px 8px 0 0; padding: 12px 24px; cursor: pointer; }
+        .tab.active { background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%); color: white; }
+        .upload-zone { border: 2px dashed var(--secondary-color); border-radius: 12px; padding: 3rem 2rem; background: rgba(79, 70, 229, 0.05); text-align: center; cursor: pointer; }
+        .button-row { display: flex; gap: 1rem; margin: 1.5rem 0; }
+        .btn { padding: 0.7rem 1.5rem; border-radius: 8px; font-weight: 600; cursor: pointer; border: none; }
+        .btn-primary { background: var(--primary-color); color: white; }
+        .btn-secondary { background: transparent; color: var(--secondary-color); border: 2px solid var(--secondary-color); }
+        .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; margin: 2rem 0; }
+        .metric-card { background: var(--card-bg); padding: 1.5rem; border-radius: 12px; border: 1px solid var(--border-color); }
+        .metric-value { font-size: 2rem; font-weight: 700; color: var(--primary-color); }
+        .image-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin: 2rem 0; }
+        .image-container { border: 2px solid var(--border-color); border-radius: 12px; padding: 1rem; background: var(--card-bg); }
+        .image-placeholder { width: 100%; aspect-ratio: 16/9; background: #334155; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+        .spinner { display: none; justify-content: center; align-items: center; margin: 2rem 0; }
+        .spinner.active { display: flex; }
+        .spinner-circle { width: 50px; height: 50px; border: 4px solid var(--border-color); border-top-color: var(--primary-color); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .success-message { display: none; background: rgba(16, 185, 129, 0.1); border: 1px solid #10B981; padding: 1rem; border-radius: 8px; color: #6EE7B7; margin: 1rem 0; }
+        .success-message.active { display: block; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <h3>⚙️ Configuration Panel</h3>
+            <div class="divider"></div>
+            <div class="expander">
+    <div class="expander-header">
+        <span>🔍 Custom Search</span>
+        <span>▼</span>
+    </div>
+    <div class="expander-content">
+        <div class="control-group">
+            <label class="control-label">What to find? (comma separated)</label>
+            <input type="text" id="custom-classes" placeholder="e.g. pen, lamp, glasses" 
+                   style="width: 100%; padding: 0.6rem; background: #0F172A; border: 1px solid #334155; border-radius: 6px; color: white;">
+            <div style="font-size: 0.8rem; color: #94A3B8; margin-top: 5px;">
+                Leave empty to detect everything
+            </div>
+        </div>
+    </div>
+</div>
+
+            <div class="expander">
+                <div class="expander-header"><span>🤖 Model Settings</span><span>▼</span></div>
+                <div class="expander-content">
+                    <div class="control-group">
+                        <label class="control-label">Confidence Threshold: <span id="conf-value">0.50</span></label>
+                        <input type="range" id="conf-slider" min="0" max="100" value="50">
+                    </div>
+                </div>
+            </div>
+
+            <div class="expander">
+                <div class="expander-header"><span>🎨 Visual Settings</span><span>▼</span></div>
+                <div class="expander-content">
+                    <div class="toggle-wrapper">
+                        <span>Enable Heatmap</span>
+                        <div class="toggle" id="heatmap-toggle" onclick="this.classList.toggle('active')">
+                            <div class="toggle-circle"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="hero">
+                <h1 class="hero-title">🎯 Smart Object Detection</h1>
+                <p style="color: var(--text-secondary);">AI-Powered Visual Analysis • Real-Time Detection</p>
+            </div>
+
+            <div class="tabs">
+                <div class="tab active">🔍 Live Analysis</div>
+            </div>
+
+            <div id="tab-0" class="tab-content">
+                <div class="upload-section">
+                    <div class="upload-zone" onclick="document.getElementById('file-input').click()">
+                        <div style="font-size: 3rem; margin-bottom: 1rem;">📁</div>
+                        <div>Click to browse image</div>
+                    </div>
+                    <input type="file" id="file-input" style="display: none;" accept="image/*" onchange="handleFileUpload(event)">
+                </div>
+
+                <div class="button-row">
+                    <button class="btn btn-primary" onclick="analyzeImage()">🚀 Analyze Image</button>
+                    <button class="btn btn-secondary" onclick="location.reload()">🔄 Clear</button>
+                </div>
+
+                <div class="spinner" id="spinner">
+                    <div class="spinner-circle"></div>
+                </div>
+
+                <div class="success-message" id="success-msg">✅ Analysis complete!</div>
+
+                <div id="results" style="display: none;">
+                    <div class="divider"></div>
+                    <h3>📊 Detection Results</h3>
+
+                    <div class="metrics-grid">
+                        <div class="metric-card">
+                            <div class="metric-label">Total Objects</div>
+                            <div class="metric-value" id="res-total">0</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">Top Class</div>
+                            <div class="metric-value" id="res-top" style="font-size: 1.5rem;">-</div>
+                        </div>
+                    </div>
+
+                    <div class="image-grid">
+                        <div class="image-container">
+                            <h4>Original Image</h4>
+                            <div class="image-placeholder" id="original-img"></div>
+                        </div>
+                        <div class="image-container">
+                            <h4>Annotated Results</h4>
+                            <div class="image-placeholder" id="processed-img"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Update Slider UI
+        document.getElementById('conf-slider').addEventListener('input', function(e) {
+            document.getElementById('conf-value').textContent = (e.target.value / 100).toFixed(2);
+        });
+
+        let currentFile = null;
+
+        // File Upload Handling
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                currentFile = file;
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const imgEl = document.getElementById('original-img');
+                    imgEl.style.backgroundImage = `url(${e.target.result})`;
+                    imgEl.style.backgroundSize = 'contain';
+                    imgEl.style.backgroundRepeat = 'no-repeat';
+                    imgEl.style.backgroundPosition = 'center';
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // Connect to Flask Backend
+        async function analyzeImage() {
+            if (!currentFile) {
+                alert("Please upload an image first!");
+                return;
+            }
+
+            const spinner = document.getElementById('spinner');
+            const results = document.getElementById('results');
+            const success = document.getElementById('success-msg');
+            
+            // UI State: Loading
+            spinner.classList.add('active');
+            results.style.display = 'none';
+            success.classList.remove('active');
+
+            // Prepare Data for Backend
+            const formData = new FormData();
+            formData.append('image', currentFile);
+            formData.append('conf_threshold', document.getElementById('conf-slider').value / 100);
+            formData.append('custom_classes', document.getElementById('custom-classes').value);
+            
+            const isHeatmap = document.getElementById('heatmap-toggle').classList.contains('active');
+            formData.append('enable_heatmap', isHeatmap);
+
+            try {
+                // Fetch to Python Backend
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+
+                if (data.success) {
+                    // Update Metrics
+                    document.getElementById('res-total').textContent = data.total_objects;
+                    document.getElementById('res-top').textContent = data.top_class;
+                    
+                    // Display Processed Image (Base64)
+                    const procImg = document.getElementById('processed-img');
+                    procImg.style.backgroundImage = `url(data:image/jpeg;base64,${data.processed_image})`;
+                    procImg.style.backgroundSize = 'contain';
+                    procImg.style.backgroundRepeat = 'no-repeat';
+                    procImg.style.backgroundPosition = 'center';
+
+                    // UI State: Success
+                    spinner.classList.remove('active');
+                    success.classList.add('active');
+                    results.style.display = 'block';
+                }
+            } catch (error) {
+                console.error("Error:", error);
+                spinner.classList.remove('active');
+                alert("Error analyzing image. Check console.");
+            }
+        }
+    </script>
+</body>
+</html>
